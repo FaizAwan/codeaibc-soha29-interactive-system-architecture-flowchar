@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArchFlow Studio — System Architecture Canvas</title>
+  <meta name="description" content="Design, connect and document system architectures on an interactive canvas." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="7" height="6" rx="1.5"/>
+            <rect x="15" y="15" width="7" height="6" rx="1.5"/>
+            <rect x="15" y="3" width="7" height="6" rx="1.5"/>
+            <path d="M9 6h6M18.5 9v6M9 18h6"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">ArchFlow <span>Studio</span></div>
+          <div class="brand-sub">System Architecture Canvas</div>
+        </div>
+      </div>
+
+      <div class="stats" aria-live="polite">
+        <div class="stat"><span class="stat-label">Nodes</span><span class="stat-value mono" id="statNodes">0</span></div>
+        <div class="stat"><span class="stat-label">Connections</span><span class="stat-value mono" id="statEdges">0</span></div>
+        <div class="stat"><span class="stat-label">E2E Latency</span><span class="stat-value mono accent" id="statLatency">0 ms</span></div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn ghost" id="btnGuide" title="About / Guide">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"/></svg>
+          About / Guide
+        </button>
+        <button class="btn ghost" id="btnExport" title="Export">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
+          Export
+        </button>
+      </div>
+    </header>
+
+    <!-- LEFT PALETTE -->
+    <aside class="sidebar left" aria-label="Node palette">
+      <div class="panel-title">Node Palette</div>
+      <p class="hint">Drag a node onto the canvas, or click to place it at the center.</p>
+      <div id="palette"></div>
+
+      <div class="panel-title mt">Templates</div>
+      <div class="template-list" id="templateList"></div>
+    </aside>
+
+    <!-- CANVAS -->
+    <main class="stage">
+      <div class="toolbar" role="toolbar" aria-label="Canvas controls">
+        <button class="tool" id="btnZoomIn" title="Zoom in (+)">+</button>
+        <button class="tool" id="btnZoomOut" title="Zoom out (-)">−</button>
+        <button class="tool wide" id="btnZoomReset" title="Reset view (0)">100%</button>
+        <span class="sep"></span>
+        <button class="tool wide" id="btnSnap" title="Snap to grid">Snap: <b id="snapState">On</b></button>
+        <button class="tool wide" id="btnSim" title="Simulate data flow">
+          <span class="dot" id="simDot"></span> Simulate Flow
+        </button>
+        <span class="sep"></span>
+        <button class="tool wide" id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
+        <button class="tool wide" id="btnRedo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button class="tool wide" id="btnDuplicate" title="Duplicate (Ctrl+D)">Duplicate</button>
+        <button class="tool wide danger" id="btnDelete" title="Delete (Del)">Delete</button>
+        <span class="zoom-readout mono" id="zoomReadout">100%</span>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <svg id="canvas" class="canvas" xmlns="http://www.w3.org/2000/svg" aria-label="Architecture canvas">
+          <defs>
+            <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="1" fill="#273244"/>
+            </pattern>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#06b6d4"/>
+            </marker>
+            <marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#10b981"/>
+            </marker>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect class="grid-bg" x="-100000" y="-100000" width="200000" height="200000" fill="url(#dotGrid)"/>
+          <g id="viewport">
+            <g id="edgeLayer"></g>
+            <g id="pendingLayer"></g>
+            <g id="nodeLayer"></g>
+          </g>
+        </svg>
+
+        <div class="empty-hint" id="emptyHint">
+          <div class="empty-card">
+            <strong>Your canvas is empty</strong>
+            <span>Pick a node from the palette or load a template to begin.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar mono">
+        <span>Pan: drag background or Space+drag</span>
+        <span>Connect: drag from an output port (right) to an input port (left)</span>
+        <span id="autosaveState">Auto-saved</span>
+      </div>
+    </main>
+
+    <!-- RIGHT INSPECTOR -->
+    <aside class="sidebar right" aria-label="Inspector">
+      <div class="panel-title">Inspector</div>
+      <div id="inspector">
+        <div class="inspector-empty">
+          <p>Select a node or connection to edit its details, tech stack, latency and notes.</p>
+          <div class="summary-card">
+            <div class="panel-title small">Architecture Summary</div>
+            <div id="summary" class="summary"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- WELCOME / GUIDE MODAL -->
+  <div class="modal-backdrop" id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="modal welcome">
+      <button class="close" data-close="welcome" aria-label="Close">×</button>
+      <div class="eyebrow">ArchFlow Studio</div>
+      <h1 id="welcomeTitle">Design, Connect &amp; Document System Architectures in Seconds</h1>
+      <p class="lead">Sketch production-grade system diagrams on an infinite canvas, then export them as images, Mermaid code or project files for your README and technical specs.</p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-num mono">01</span>
+          <div><strong>Place infrastructure nodes.</strong> Drag or click Client, API Gateway, Microservice, Database, Cache, Auth, AI/LLM Engine or Queue/Worker onto the dot-grid canvas.</div>
+        </li>
+        <li>
+          <span class="step-num mono">02</span>
+          <div><strong>Connect with data-flow edges.</strong> Link output ports to input ports, label protocols (REST, GraphQL, WebSocket, gRPC, SQL) and toggle animated packet flow.</div>
+        </li>
+        <li>
+          <span class="step-num mono">03</span>
+          <div><strong>Document in the inspector.</strong> Set tech stack, latency/SLA, status and notes, or start from a ready-made template such as Full-Stack Web App or AI RAG Pipeline.</div>
+        </li>
+        <li>
+          <span class="step-num mono">04</span>
+          <div><strong>Export anywhere.</strong> Save PNG or SVG images, Mermaid.js code, or JSON project files.</div>
+        </li>
+      </ol>
+
+      <div class="welcome-actions">
+        <button class="btn primary big" data-close="welcome">Start Building</button>
+        <span class="quick-label">Quick-load:</span>
+        <div class="pills" id="welcomePills"></div>
+      </div>
+      <label class="dismiss"><input type="checkbox" id="dontShowAgain" /> Don't show this welcome on load</label>
+    </div>
+  </div>
+
+  <!-- EXPORT MODAL -->
+  <div class="modal-backdrop" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal">
+      <button class="close" data-close="exportModal" aria-label="Close">×</button>
+      <h2 id="exportTitle">Export Architecture</h2>
+      <div class="export-grid">
+        <button class="export-card" id="exPng">
+          <strong>High-Res PNG</strong><span>Rasterized 3× image of the full diagram.</span>
+        </button>
+        <button class="export-card" id="exSvg">
+          <strong>SVG Vector</strong><span>Scalable vector image for docs and slides.</span>
+        </button>
+        <button class="export-card" id="exMermaid">
+          <strong>Copy Mermaid.js</strong><span>Flowchart code for GitHub, Notion or Docs.</span>
+        </button>
+        <button class="export-card" id="exJsonSave">
+          <strong>Save JSON</strong><span>Download the project file to reopen later.</span>
+        </button>
+      </div>
+      <div class="load-row">
+        <label class="btn ghost" for="jsonFile">Load JSON project…</label>
+        <input type="file" id="jsonFile" accept="application/json,.json" hidden />
+      </div>
+      <textarea id="mermaidOut" class="mono code-out" readonly placeholder="Mermaid code will appear here…"></textarea>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/state.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/inspector.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
